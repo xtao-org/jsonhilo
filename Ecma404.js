@@ -34,7 +34,8 @@ export const Ecma404 = (next) => {
     openArray: openStruct,
     closeObject: closeStruct,
     closeArray: closeStruct,
-    comma: () => commas[commas.length - 1] = true,
+    // note: the {} around the body are necessary
+    comma: () => { commas[commas.length - 1] = true },
     openFalse: openValue,
     openTrue: openValue,
     openNull: openValue,

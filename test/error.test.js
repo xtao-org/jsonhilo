@@ -1,6 +1,9 @@
 import {isError, JsonHigh} from '../mod.js'
 
-Deno.test('error handling', async () => {
+import test from 'node:test'
+import assert from "node:assert"
+
+test('error handling', async () => {
   // based on a user-provided example from https://github.com/xtao-org/jsonhilo/issues/6
   const handlers = {
     end: () => {
@@ -14,10 +17,9 @@ Deno.test('error handling', async () => {
       stream.chunk(decoded)
     },
     close: () => {
-      const ret = stream.end()
-      if (isError(ret) === false) {
-        throw Error('Expected error to be returned by stream.end()!')
-      }
+      assert.throws(() => {
+        stream.end()
+      })
     },
   })
   const readable = new ReadableStream({

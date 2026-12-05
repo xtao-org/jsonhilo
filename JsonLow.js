@@ -113,23 +113,6 @@ export const JsonLow = (next, initialState = {}) => {
     `Invalid parser state! Max depth of ${maxDepth} exceeded!`
   )
 
-  const closeParent = (code) => {
-    const parent = parents.pop()
-    if (code === _closeCurly_) {
-      if (parent === 'Parent.object') {
-        mode = parents[parents.length - 1] === 'Parent.top'? 'Mode._value': 'Mode.value_'
-        return next.closeObject?.(code)
-      }
-    } 
-    if (code === _closeSquare_) {
-      if (parent === 'Parent.array') {
-        mode = parents[parents.length - 1] === 'Parent.top'? 'Mode._value': 'Mode.value_'
-        return next.closeArray?.(code)
-      }
-    }
-    return unexpected(code, `in ${parentToString(parent)}`)
-  }
-
   const self = {
     codePoint: (code) => {
       switch (mode) {
@@ -165,15 +148,28 @@ export const JsonLow = (next, initialState = {}) => {
           case _0_: 
             mode = 'Mode.zero_'
             return next.openNumber?.(code)
-          default:
+          default: {
             if (isOneNine(code)) {
               mode = 'Mode.onenine_'
               return next.openNumber?.(code)
             }
             if (isWhitespace(code)) return next.whitespace?.(code)
-            return closeParent(code)
+
+            const parent = parents.pop()
+            if (code === _closeCurly_ && parent === 'Parent.object') {
+              return unexpected(code, `in ${parentToString(parent)}`)
+            } 
+            if (code === _closeSquare_) {
+              // note: this allows trailing commas
+              if (parent === 'Parent.array') {
+                mode = parents[parents.length - 1] === 'Parent.top'? 'Mode._value': 'Mode.value_'
+                return next.closeArray?.(code)
+              }
+            }
+            return unexpected(code, `in ${parentToString(parent)}`)
+          }
         }
-        case 'Mode.value_':
+        case 'Mode.value_': {
           if (code === _comma_) {
             const parent = parents[parents.length - 1]
             if (parent === 'Parent.object') {
@@ -188,7 +184,22 @@ export const JsonLow = (next, initialState = {}) => {
             return error(`Invalid parser state! Unexpected parent ${parent}.`)
           }
           if (isWhitespace(code)) return next.whitespace?.(code)
-          return closeParent(code)
+          
+          const parent = parents.pop()
+          if (code === _closeCurly_) {
+            if (parent === 'Parent.object') {
+              mode = parents[parents.length - 1] === 'Parent.top'? 'Mode._value': 'Mode.value_'
+              return next.closeObject?.(code)
+            }
+          } 
+          if (code === _closeSquare_) {
+            if (parent === 'Parent.array') {
+              mode = parents[parents.length - 1] === 'Parent.top'? 'Mode._value': 'Mode.value_'
+              return next.closeArray?.(code)
+            }
+          }
+          return unexpected(code, `in ${parentToString(parent)}`)
+        }
         case 'Mode._key':
           if (code === _quoteMark_) {
             mode = 'Mode.string_'
